@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CS-102 Assignment 1</title>
+    <style>
+        body, html {
+            margin: 0;
+            padding: 0;
+            font-family: Arial, sans-serif;
+            height: 100%;
+        }
+
+        /* The blurred main content */
+        #main-content {
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+            /* Starts blurred */
+            filter: blur(10px);
+            pointer-events: none;
+            transition: filter 0.5s ease;
+        }
+
+        h1 { font-size: 4rem; margin-bottom: 10px; }
+        h2 { font-size: 2.5rem; color: #555; }
+        p { font-size: 1.5rem; color: #28a745; font-weight: bold; }
+
+        /* The permission wall overlay */
+        #permission-wall {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.7);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+        }
+
+        .modal {
+            background: white;
+            padding: 40px;
+            border-radius: 8px;
+            text-align: center;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+            max-width: 400px;
+        }
+
+        input[type="email"] {
+            width: 90%;
+            padding: 10px;
+            margin: 15px 0;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+        }
+
+        button {
+            padding: 10px 20px;
+            background-color: #007BFF;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 1rem;
+        }
+
+        button:hover { background-color: #0056b3; }
+    </style>
+</head>
+<body>
+
+    <!-- The Blur Wall Overlay -->
+    <div id="permission-wall">
+        <div class="modal">
+            <h2>Access Required</h2>
+            <p>Please enter your email and allow location access to view this assignment.</p>
+            <input type="email" id="userEmail" placeholder="Enter your email" required>
+            <button id="grantAccessBtn">Grant Access & Proceed</button>
+            <p id="status-message" style="color: red; font-size: 0.9rem; margin-top: 10px;"></p>
+        </div>
+    </div>
+
+    <!-- The Actual Assignment Content -->
+    <div id="main-content">
+        <h1>ASSIGNMENT 1</h1>
+        <h2>CS-102 Networking Basics</h2>
+        <p>Your location and IP have been stored. Thank you.</p>
+    </div>
+
+    <!-- Firebase SDK (Modular v9 via CDN) -->
+    <script type="module">
+        // Using CDN links so it works directly in a browser without a bundler
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.4.0/firebase-app.js";
+        import { getFirestore, collection, addDoc } from "https://www.gstatic.com/firebasejs/10.4.0/firebase-firestore.js";
+
+        // Your specific Firebase configuration
+        const firebaseConfig = {
+            apiKey: "AIzaSyAOu-q8v4gPnFIG9DwDTn-TznAZ0eLmAjY",
+            authDomain: "meow-meow-nigga.firebaseapp.com",
+            projectId: "meow-meow-nigga",
+            storageBucket: "meow-meow-nigga.firebasestorage.app",
+            messagingSenderId: "525121129934",
+            appId: "1:525121129934:web:97b2915b4645b98673af9f",
+            measurementId: "G-4S1JGW9KLS" // Analytics ID included but not required for Firestore
+        };
+
+        // Initialize Firebase
+        const app = initializeApp(firebaseConfig);
+        const db = getFirestore(app);
+
+        const grantAccessBtn = document.getElementById('grantAccessBtn');
+        const statusMessage = document.getElementById('status-message');
+
+        grantAccessBtn.addEventListener('click', () => {
+            const email = document.getElementById('userEmail').value;
+            
+            if (!email || !email.includes('@')) {
+                statusMessage.textContent = "Please enter a valid email.";
+                return;
+            }
+
+            statusMessage.style.color = "black";
+            statusMessage.textContent = "Requesting location...";
+
+            // 1. Request GPS/WPS Location
+            if (navigator.geolocation) {
+                navigator.geolocation.getCurrentPosition(
+                    async (position) => {
+                        const lat = position.coords.latitude;
+                        const lng = position.coords.longitude;
+                        const accuracy = position.coords.accuracy;
+
+                        statusMessage.textContent = "Fetching IP Address...";
+
+                        try {
+                            // 2. Fetch IP Address using a public API
+                            const ipResponse = await fetch('https://api.ipify.org?format=json');
+                            const ipData = await ipResponse.json();
+                            const ipAddress = ipData.ip;
+
+                            // 3. Save to Firebase Firestore
+                            statusMessage.textContent = "Saving data...";
+                            await addDoc(collection(db, "tracking_logs"), {
+                                email: email,
+                                ipAddress: ipAddress,
+                                latitude: lat,
+                                longitude: lng,
+                                accuracyMeters: accuracy,
+                                timestamp: new Date().toISOString()
+                            });
+
+                            // 4. Unblur the page and remove the overlay
+                            document.getElementById('permission-wall').style.display = 'none';
+                            document.getElementById('main-content').style.filter = 'none';
+                            document.getElementById('main-content').style.pointerEvents = 'auto';
+
+                        } catch (error) {
+                            statusMessage.style.color = "red";
+                            statusMessage.textContent = "Error saving data. Check console.";
+                            console.error("Firebase/Fetch Error: ", error);
+                        }
+                    },
+                    (error) => {
+                        // Handle Location Denial
+                        statusMessage.style.color = "red";
+                        statusMessage.textContent = "Location access denied. You cannot proceed without allowing location.";
+                    }
+                );
+            } else {
+                statusMessage.textContent = "Geolocation is not supported by this browser.";
+            }
+        });
+    </script>
+</body>
+</html>
